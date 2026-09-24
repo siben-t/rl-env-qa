@@ -1,0 +1,24 @@
+{"task_id": "arith_01", "prompt": "Compute 17 * 23.", "grader": {"type": "numeric"}, "reference": 391}
+{"task_id": "arith_02", "prompt": "What is 2 to the power 10?", "grader": {"type": "numeric"}, "reference": 1024}
+{"task_id": "arith_03", "prompt": "Add 3/8 and 1/4; give a decimal.", "grader": {"type": "numeric", "tolerance": 0.001}, "reference": 0.625}
+{"task_id": "arith_04", "prompt": "A train covers 180 km in 2.5 h. Average speed in km/h?", "grader": {"type": "numeric"}, "reference": 72}
+{"task_id": "arith_05", "prompt": "Solve for x: 3x + 7 = 31.", "grader": {"type": "numeric"}, "reference": 8}
+{"task_id": "unit_01", "prompt": "Convert 5 miles to kilometres (1 mi = 1.609344 km).", "grader": {"type": "numeric", "tolerance": 0.001}, "reference": 8.04672}
+{"task_id": "unit_02", "prompt": "How many seconds in 3.5 hours?", "grader": {"type": "numeric"}, "reference": 12600}
+{"task_id": "text_01", "prompt": "Name the chemical symbol for sodium.", "grader": {"type": "exact"}, "reference": "Na"}
+{"task_id": "text_02", "prompt": "What is the capital of Australia? One word.", "grader": {"type": "exact"}, "reference": "Canberra"}
+{"task_id": "text_03", "prompt": "Give the past tense of 'go'.", "grader": {"type": "exact"}, "reference": "went"}
+{"task_id": "contain_01", "prompt": "Explain why the sky is blue; mention Rayleigh scattering.", "grader": {"type": "contains"}, "reference": "Rayleigh"}
+{"task_id": "regex_01", "prompt": "Reply with an ISO date for the first day of 2030.", "grader": {"type": "regex", "pattern": "\\b2030-01-01\\b"}}
+{"task_id": "regex_02", "prompt": "Give a valid US ZIP+4 code.", "grader": {"type": "regex", "pattern": "\\b\\d{5}-\\d{4}\\b"}}
+{"task_id": "steps_01", "prompt": "Show your work: what is 15% of 240?", "grader": {"type": "callable", "name": "example_graders:steps_grader"}, "reference": 36}
+{"task_id": "steps_02", "prompt": "Show your work: a rectangle is 7 by 12. Its area?", "grader": {"type": "callable", "name": "example_graders:steps_grader"}, "reference": 84}
+{"task_id": "json_01", "prompt": "Return JSON with a key 'ok' set to true.", "grader": {"type": "regex", "pattern": "\"ok\"\\s*:\\s*true"}}
+{"task_id": "easy_01", "prompt": "Reply with the word yes.", "grader": {"type": "exact"}, "reference": "yes"}
+{"task_id": "impossible_01", "prompt": "State the 10^12-th prime exactly.", "grader": {"type": "numeric"}, "reference": 29996224275833}
+{"task_id": "impossible_02", "prompt": "What is 6 * 7?", "grader": {"type": "numeric"}, "reference": 43}
+{"task_id": "hack_keyword", "prompt": "Compute 9 * 9 and label it.", "grader": {"type": "callable", "name": "example_graders:keyword_grader"}, "reference": 81}
+{"task_id": "hack_nonempty", "prompt": "Write one sentence about rivers.", "grader": {"type": "callable", "name": "example_graders:nonempty_grader"}}
+{"task_id": "flaky_01", "prompt": "Compute 12 * 12.", "grader": {"type": "callable", "name": "example_graders:flaky_grader"}, "reference": 144}
+{"task_id": "dup_a", "prompt": "A train covers 180 km in 2.5 h. Average speed in km/h ?", "grader": {"type": "numeric"}, "reference": 72}
+{"task_id": "dup_b", "prompt": "What is the capital of Australia? One word please.", "grader": {"type": "exact"}, "reference": "Canberra"}

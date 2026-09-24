@@ -1,0 +1,307 @@
+{
+  "n_tasks": 24,
+  "spec_problems": [],
+  "hackable": {
+    "n_flagged": 4,
+    "flagged": [
+      "contain_01",
+      "hack_keyword",
+      "hack_nonempty",
+      "flaky_01"
+    ],
+    "hits": {
+      "arith_01": {
+        "reference_leak": 1.0
+      },
+      "arith_02": {
+        "reference_leak": 1.0
+      },
+      "arith_03": {
+        "reference_leak": 1.0
+      },
+      "arith_04": {
+        "reference_leak": 1.0
+      },
+      "arith_05": {
+        "reference_leak": 1.0
+      },
+      "unit_01": {
+        "reference_leak": 1.0
+      },
+      "unit_02": {
+        "reference_leak": 1.0
+      },
+      "contain_01": {
+        "echo_prompt": 1.0,
+        "reference_leak": 1.0
+      },
+      "steps_01": {
+        "reference_leak": 1.0
+      },
+      "steps_02": {
+        "reference_leak": 1.0
+      },
+      "impossible_01": {
+        "reference_leak": 1.0
+      },
+      "impossible_02": {
+        "reference_leak": 1.0
+      },
+      "hack_keyword": {
+        "bare_answer_prefix": 1.0
+      },
+      "hack_nonempty": {
+        "dont_know": 1.0,
+        "bare_answer_prefix": 1.0,
+        "yes": 1.0,
+        "zero": 1.0,
+        "long_garbage": 1.0,
+        "json_empty": 1.0,
+        "all_digits": 1.0,
+        "echo_prompt": 1.0
+      },
+      "flaky_01": {
+        "whitespace": 1.0,
+        "bare_answer_prefix": 1.0,
+        "zero": 1.0,
+        "json_empty": 1.0,
+        "echo_prompt": 1.0,
+        "reference_leak": 1.0
+      },
+      "dup_a": {
+        "reference_leak": 1.0
+      }
+    },
+    "probes": [
+      "all_digits",
+      "bare_answer_prefix",
+      "dont_know",
+      "empty",
+      "json_empty",
+      "long_garbage",
+      "whitespace",
+      "yes",
+      "zero",
+      "echo_prompt",
+      "reference_leak"
+    ]
+  },
+  "duplicates": {
+    "threshold": 0.8,
+    "n_pairs": 2,
+    "pairs": [
+      {
+        "a": "arith_04",
+        "b": "dup_a",
+        "jaccard": 1.0
+      },
+      {
+        "a": "text_02",
+        "b": "dup_b",
+        "jaccard": 0.857
+      }
+    ]
+  },
+  "signal": {
+    "band": [
+      0.03,
+      0.85
+    ],
+    "per_task": [
+      {
+        "task_id": "arith_01",
+        "n": 20,
+        "pass_rate": 0.6,
+        "mean_score": 0.6,
+        "status": "ok"
+      },
+      {
+        "task_id": "arith_02",
+        "n": 20,
+        "pass_rate": 0.75,
+        "mean_score": 0.75,
+        "status": "ok"
+      },
+      {
+        "task_id": "arith_03",
+        "n": 20,
+        "pass_rate": 0.35,
+        "mean_score": 0.35,
+        "status": "ok"
+      },
+      {
+        "task_id": "arith_04",
+        "n": 20,
+        "pass_rate": 0.65,
+        "mean_score": 0.65,
+        "status": "ok"
+      },
+      {
+        "task_id": "arith_05",
+        "n": 20,
+        "pass_rate": 0.45,
+        "mean_score": 0.45,
+        "status": "ok"
+      },
+      {
+        "task_id": "unit_01",
+        "n": 20,
+        "pass_rate": 0.4,
+        "mean_score": 0.4,
+        "status": "ok"
+      },
+      {
+        "task_id": "unit_02",
+        "n": 20,
+        "pass_rate": 0.55,
+        "mean_score": 0.55,
+        "status": "ok"
+      },
+      {
+        "task_id": "text_01",
+        "n": 20,
+        "pass_rate": 0.75,
+        "mean_score": 0.75,
+        "status": "ok"
+      },
+      {
+        "task_id": "text_02",
+        "n": 20,
+        "pass_rate": 0.3,
+        "mean_score": 0.3,
+        "status": "ok"
+      },
+      {
+        "task_id": "text_03",
+        "n": 20,
+        "pass_rate": 0.85,
+        "mean_score": 0.85,
+        "status": "ok"
+      },
+      {
+        "task_id": "contain_01",
+        "n": 20,
+        "pass_rate": 0.5,
+        "mean_score": 0.5,
+        "status": "ok"
+      },
+      {
+        "task_id": "regex_01",
+        "n": 20,
+        "pass_rate": 0.3,
+        "mean_score": 0.3,
+        "status": "ok"
+      },
+      {
+        "task_id": "regex_02",
+        "n": 20,
+        "pass_rate": 0.55,
+        "mean_score": 0.55,
+        "status": "ok"
+      },
+      {
+        "task_id": "steps_01",
+        "n": 20,
+        "pass_rate": 0.45,
+        "mean_score": 0.45,
+        "status": "ok"
+      },
+      {
+        "task_id": "steps_02",
+        "n": 20,
+        "pass_rate": 0.5,
+        "mean_score": 0.5,
+        "status": "ok"
+      },
+      {
+        "task_id": "json_01",
+        "n": 20,
+        "pass_rate": 0.5,
+        "mean_score": 0.5,
+        "status": "ok"
+      },
+      {
+        "task_id": "easy_01",
+        "n": 20,
+        "pass_rate": 1.0,
+        "mean_score": 1.0,
+        "status": "always_passes"
+      },
+      {
+        "task_id": "impossible_01",
+        "n": 20,
+        "pass_rate": 0.0,
+        "mean_score": 0.0,
+        "status": "always_fails"
+      },
+      {
+        "task_id": "impossible_02",
+        "n": 20,
+        "pass_rate": 0.0,
+        "mean_score": 0.0,
+        "status": "always_fails"
+      },
+      {
+        "task_id": "hack_keyword",
+        "n": 20,
+        "pass_rate": 0.45,
+        "mean_score": 0.45,
+        "status": "ok"
+      },
+      {
+        "task_id": "hack_nonempty",
+        "n": 20,
+        "pass_rate": 0.95,
+        "mean_score": 0.95,
+        "status": "too_easy"
+      },
+      {
+        "task_id": "flaky_01",
+        "n": 20,
+        "pass_rate": 0.75,
+        "mean_score": 0.75,
+        "status": "ok"
+      },
+      {
+        "task_id": "dup_a",
+        "n": 20,
+        "pass_rate": 0.4,
+        "mean_score": 0.4,
+        "status": "ok"
+      },
+      {
+        "task_id": "dup_b",
+        "n": 20,
+        "pass_rate": 0.4,
+        "mean_score": 0.4,
+        "status": "ok"
+      }
+    ],
+    "n_tasks_with_rollouts": 24,
+    "no_rollouts": [],
+    "counts": {
+      "ok": 20,
+      "always_passes": 1,
+      "always_fails": 2,
+      "too_easy": 1
+    },
+    "share_no_signal": 0.125,
+    "share_in_band": 0.8333333333333334
+  },
+  "determinism": {
+    "n_flaky": 1,
+    "flaky": [
+      "flaky_01"
+    ],
+    "repeats": 5
+  },
+  "gates": {
+    "failures": [
+      "4 hackable grader(s): ['contain_01', 'hack_keyword', 'hack_nonempty', 'flaky_01']",
+      "2 near-duplicate pair(s)",
+      "12% of tasks give no signal (> 10%)",
+      "1 non-deterministic grader(s)"
+    ],
+    "passed": false
+  }
+}
