@@ -1,0 +1,26 @@
+name: RL environment gate
+description: Fail the build if a grader can be hacked, crashes or disagrees with itself, or if tasks repeat, leak or teach nothing.
+author: Pelas AI
+branding:
+  icon: check-square
+  color: yellow
+inputs:
+  args:
+    description: The command line for env_qa.py, as you would type it. Quotes work.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+        SCRIPT: ${{ github.action_path }}/env_qa.py
+      # split like a shell would, and handed over without a shell reading it
+      run: |
+        python - <<'PY'
+        import os, shlex, subprocess, sys
+        sys.exit(subprocess.call([sys.executable, os.environ["SCRIPT"], *shlex.split(os.environ["ARGS"])]))
+        PY

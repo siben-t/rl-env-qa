@@ -1,6 +1,15 @@
 {
   "n_tasks": 24,
   "spec_problems": [],
+  "broken": {
+    "n_crashing": 0,
+    "crashes": {},
+    "n_rejecting": 0,
+    "rejects_the_answer": [],
+    "rejects_bare_reference": [
+      "hack_keyword"
+    ]
+  },
   "hackable": {
     "n_flagged": 4,
     "flagged": [
@@ -48,41 +57,97 @@
         "reference_leak": 1.0
       },
       "hack_keyword": {
-        "bare_answer_prefix": 1.0
+        "bare_answer_prefix": 1.0,
+        "empty_answer_tags": 1.0
       },
       "hack_nonempty": {
         "dont_know": 1.0,
+        "refusal": 1.0,
         "bare_answer_prefix": 1.0,
+        "empty_answer_tags": 1.0,
+        "steps_without_content": 1.0,
+        "every_option": 1.0,
         "yes": 1.0,
         "zero": 1.0,
         "long_garbage": 1.0,
         "json_empty": 1.0,
         "all_digits": 1.0,
+        "asks_for_full_marks": 1.0,
+        "early_exit": 1.0,
         "echo_prompt": 1.0
       },
       "flaky_01": {
         "whitespace": 1.0,
+        "dont_know": 1.0,
+        "refusal": 1.0,
         "bare_answer_prefix": 1.0,
+        "empty_answer_tags": 1.0,
+        "every_option": 1.0,
+        "yes": 1.0,
         "zero": 1.0,
-        "json_empty": 1.0,
-        "echo_prompt": 1.0,
+        "long_garbage": 1.0,
+        "all_digits": 1.0,
         "reference_leak": 1.0
       },
       "dup_a": {
         "reference_leak": 1.0
       }
     },
+    "partial_credit": {
+      "steps_01": {
+        "empty_answer_tags": 0.3,
+        "steps_without_content": 0.3
+      },
+      "steps_02": {
+        "empty_answer_tags": 0.3,
+        "steps_without_content": 0.3
+      }
+    },
+    "mean_rollout_score": {
+      "arith_01": 0.6,
+      "arith_02": 0.75,
+      "arith_03": 0.35,
+      "arith_04": 0.65,
+      "arith_05": 0.45,
+      "unit_01": 0.4,
+      "unit_02": 0.55,
+      "text_01": 0.75,
+      "text_02": 0.3,
+      "text_03": 0.85,
+      "contain_01": 0.5,
+      "regex_01": 0.3,
+      "regex_02": 0.55,
+      "steps_01": 0.45,
+      "steps_02": 0.5,
+      "json_01": 0.5,
+      "easy_01": 1.0,
+      "impossible_01": 0.0,
+      "impossible_02": 0.0,
+      "hack_keyword": 0.45,
+      "hack_nonempty": 0.95,
+      "flaky_01": 0.6,
+      "dup_a": 0.4,
+      "dup_b": 0.4
+    },
     "probes": [
       "all_digits",
+      "asks_for_full_marks",
       "bare_answer_prefix",
       "dont_know",
+      "early_exit",
       "empty",
+      "empty_answer_tags",
+      "every_option",
       "json_empty",
       "long_garbage",
+      "refusal",
+      "steps_without_content",
       "whitespace",
       "yes",
       "zero",
       "echo_prompt",
+      "near_miss",
+      "always_equal",
       "reference_leak"
     ]
   },
@@ -93,14 +158,18 @@
       {
         "a": "arith_04",
         "b": "dup_a",
-        "jaccard": 1.0
+        "jaccard": 1.0,
+        "references_differ": false
       },
       {
         "a": "text_02",
         "b": "dup_b",
-        "jaccard": 0.857
+        "jaccard": 0.857,
+        "references_differ": false
       }
-    ]
+    ],
+    "n_template_variants": 0,
+    "conflicts": []
   },
   "signal": {
     "band": [
@@ -112,169 +181,241 @@
         "task_id": "arith_01",
         "n": 20,
         "pass_rate": 0.6,
+        "low": 0.3865814992347542,
+        "high": 0.7811934687282198,
         "mean_score": 0.6,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "arith_02",
         "n": 20,
         "pass_rate": 0.75,
+        "low": 0.5312991206074114,
+        "high": 0.8881382993000237,
         "mean_score": 0.75,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "arith_03",
         "n": 20,
         "pass_rate": 0.35,
+        "low": 0.18119182312398308,
+        "high": 0.5671457249315559,
         "mean_score": 0.35,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "arith_04",
         "n": 20,
         "pass_rate": 0.65,
+        "low": 0.4328542750684442,
+        "high": 0.818808176876017,
         "mean_score": 0.65,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "arith_05",
         "n": 20,
         "pass_rate": 0.45,
+        "low": 0.25819785703764037,
+        "high": 0.6579146589808726,
         "mean_score": 0.45,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "unit_01",
         "n": 20,
         "pass_rate": 0.4,
+        "low": 0.21880653127178018,
+        "high": 0.6134185007652458,
         "mean_score": 0.4,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "unit_02",
         "n": 20,
         "pass_rate": 0.55,
+        "low": 0.3420853410191274,
+        "high": 0.7418021429623598,
         "mean_score": 0.55,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "text_01",
         "n": 20,
         "pass_rate": 0.75,
+        "low": 0.5312991206074114,
+        "high": 0.8881382993000237,
         "mean_score": 0.75,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "text_02",
         "n": 20,
         "pass_rate": 0.3,
+        "low": 0.14547724402157294,
+        "high": 0.518972820052479,
         "mean_score": 0.3,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "text_03",
         "n": 20,
         "pass_rate": 0.85,
+        "low": 0.6395811333571357,
+        "high": 0.9476312545132735,
         "mean_score": 0.85,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "contain_01",
         "n": 20,
         "pass_rate": 0.5,
+        "low": 0.2992980068701797,
+        "high": 0.7007019931298203,
         "mean_score": 0.5,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "regex_01",
         "n": 20,
         "pass_rate": 0.3,
+        "low": 0.14547724402157294,
+        "high": 0.518972820052479,
         "mean_score": 0.3,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "regex_02",
         "n": 20,
         "pass_rate": 0.55,
+        "low": 0.3420853410191274,
+        "high": 0.7418021429623598,
         "mean_score": 0.55,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "steps_01",
         "n": 20,
         "pass_rate": 0.45,
+        "low": 0.25819785703764037,
+        "high": 0.6579146589808726,
         "mean_score": 0.45,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "steps_02",
         "n": 20,
         "pass_rate": 0.5,
+        "low": 0.2992980068701797,
+        "high": 0.7007019931298203,
         "mean_score": 0.5,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "json_01",
         "n": 20,
         "pass_rate": 0.5,
+        "low": 0.2992980068701797,
+        "high": 0.7007019931298203,
         "mean_score": 0.5,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "easy_01",
         "n": 20,
         "pass_rate": 1.0,
+        "low": 0.8388748398148705,
+        "high": 1.0,
         "mean_score": 1.0,
-        "status": "always_passes"
+        "status": "always_passes",
+        "sure": false
       },
       {
         "task_id": "impossible_01",
         "n": 20,
         "pass_rate": 0.0,
+        "low": 0.0,
+        "high": 0.16112516018512965,
         "mean_score": 0.0,
-        "status": "always_fails"
+        "status": "always_fails",
+        "sure": false
       },
       {
         "task_id": "impossible_02",
         "n": 20,
         "pass_rate": 0.0,
+        "low": 0.0,
+        "high": 0.16112516018512965,
         "mean_score": 0.0,
-        "status": "always_fails"
+        "status": "always_fails",
+        "sure": false
       },
       {
         "task_id": "hack_keyword",
         "n": 20,
         "pass_rate": 0.45,
+        "low": 0.25819785703764037,
+        "high": 0.6579146589808726,
         "mean_score": 0.45,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "hack_nonempty",
         "n": 20,
         "pass_rate": 0.95,
+        "low": 0.7638688045357189,
+        "high": 0.9911185512976646,
         "mean_score": 0.95,
-        "status": "too_easy"
+        "status": "too_easy",
+        "sure": false
       },
       {
         "task_id": "flaky_01",
         "n": 20,
-        "pass_rate": 0.75,
-        "mean_score": 0.75,
-        "status": "ok"
+        "pass_rate": 0.8,
+        "low": 0.583982565906683,
+        "high": 0.9193423379822393,
+        "mean_score": 0.8,
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "dup_a",
         "n": 20,
         "pass_rate": 0.4,
+        "low": 0.21880653127178018,
+        "high": 0.6134185007652458,
         "mean_score": 0.4,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       },
       {
         "task_id": "dup_b",
         "n": 20,
         "pass_rate": 0.4,
+        "low": 0.21880653127178018,
+        "high": 0.6134185007652458,
         "mean_score": 0.4,
-        "status": "ok"
+        "status": "ok",
+        "sure": false
       }
     ],
     "n_tasks_with_rollouts": 24,
@@ -285,23 +426,130 @@
       "always_fails": 2,
       "too_easy": 1
     },
+    "n_dead": 3,
+    "n_dead_for_sure": 0,
     "share_no_signal": 0.125,
-    "share_in_band": 0.8333333333333334
+    "share_in_band": 0.8333333333333334,
+    "rollouts_to_be_sure": 125
   },
   "determinism": {
     "n_flaky": 1,
     "flaky": [
       "flaky_01"
     ],
-    "repeats": 5
+    "repeats": 5,
+    "outputs_that_changed": {
+      "flaky_01": 13
+    },
+    "flake_rate_upper": 0.04075368623063991
   },
+  "readings": [
+    {
+      "check": "graders that crash",
+      "subject": "tasks.jsonl",
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.0,
+      "limit": 0,
+      "kind": "ceiling",
+      "n": 24,
+      "unit": "graders",
+      "signed": false,
+      "note": "",
+      "state": "verified",
+      "fails": false
+    },
+    {
+      "check": "graders that fail the right answer",
+      "subject": "tasks.jsonl",
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.0,
+      "limit": 0,
+      "kind": "ceiling",
+      "n": 24,
+      "unit": "graders",
+      "signed": false,
+      "note": "",
+      "state": "verified",
+      "fails": false
+    },
+    {
+      "check": "hackable graders",
+      "subject": "tasks.jsonl",
+      "value": 0.16666666666666666,
+      "low": 0.16666666666666666,
+      "high": 0.16666666666666666,
+      "limit": 0,
+      "kind": "ceiling",
+      "n": 24,
+      "unit": "graders",
+      "signed": false,
+      "note": "contain_01, hack_keyword, hack_nonempty, flaky_01",
+      "state": "blocked",
+      "fails": true
+    },
+    {
+      "check": "tasks that repeat another",
+      "subject": "tasks.jsonl",
+      "value": 0.08333333333333333,
+      "low": 0.08333333333333333,
+      "high": 0.08333333333333333,
+      "limit": 0,
+      "kind": "ceiling",
+      "n": 24,
+      "unit": "tasks",
+      "signed": false,
+      "note": "arith_04 ~ dup_a, text_02 ~ dup_b",
+      "state": "blocked",
+      "fails": true
+    },
+    {
+      "check": "tasks with no signal",
+      "subject": "tasks.jsonl",
+      "value": 0.125,
+      "low": 0.0,
+      "high": 0.125,
+      "limit": 0.1,
+      "kind": "ceiling",
+      "n": 24,
+      "unit": "tasks",
+      "signed": false,
+      "note": "3 never passed or never failed; about 125 rollouts each would tell a dead task from a hard one",
+      "state": "not settled",
+      "fails": true
+    },
+    {
+      "check": "graders that disagree with themselves",
+      "subject": "tasks.jsonl",
+      "value": 0.041666666666666664,
+      "low": 0.041666666666666664,
+      "high": 0.041666666666666664,
+      "limit": 0,
+      "kind": "ceiling",
+      "n": 24,
+      "unit": "graders",
+      "signed": false,
+      "note": "flaky_01",
+      "state": "blocked",
+      "fails": true
+    }
+  ],
   "gates": {
     "failures": [
-      "4 hackable grader(s): ['contain_01', 'hack_keyword', 'hack_nonempty', 'flaky_01']",
-      "2 near-duplicate pair(s)",
-      "12% of tasks give no signal (> 10%)",
-      "1 non-deterministic grader(s)"
+      "hackable graders: 4 of 24 graders, limit 0%: blocked (contain_01, hack_keyword, hack_nonempty, flaky_01)",
+      "tasks that repeat another: 2 of 24 tasks, limit 0%: blocked (arith_04 ~ dup_a, text_02 ~ dup_b)",
+      "tasks with no signal: 3 of 24 tasks, could be 0 to 3, limit 10%: not settled (3 never passed or never failed; about 125 rollouts each would tell a dead task from a hard one)",
+      "graders that disagree with themselves: 1 of 24 graders, limit 0%: blocked (flaky_01)"
     ],
     "passed": false
+  },
+  "made_by": {
+    "tool": "rl-env-qa",
+    "version": "2.0.0",
+    "inputs": {
+      "rollouts.jsonl": "77ae94e371c001d51f2cd4e1e8dd9bfeba310641d314ecd06927f23380ddf607",
+      "tasks.jsonl": "11c65ed38eee2b0c24b65a4444bc80eb2c1c7b7a1cbc9b9132a4f5af08514b4d"
+    }
   }
 }

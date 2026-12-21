@@ -1,0 +1,42 @@
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.10", "3.12", "3.14"]
+        include:
+          - os: windows-latest
+            python: "3.13"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --quiet -r requirements.txt
+      - run: python -m pytest -q
+
+  # The gate, run as a client would run it: open on a sound task, shut on a hackable one.
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          grep '"arith_01"' data/tasks.jsonl > sound.jsonl
+          grep '"contain_01"' data/tasks.jsonl > hackable.jsonl
+      - uses: ./
+        with:
+          args: --tasks sound.jsonl --fail-hackable --fail-broken --fail-flaky
+      - id: shut
+        continue-on-error: true
+        uses: ./
+        with:
+          args: --tasks hackable.jsonl --fail-hackable
+      - run: test "${{ steps.shut.outcome }}" = "failure"
