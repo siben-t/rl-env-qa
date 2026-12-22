@@ -79,12 +79,10 @@
       },
       "flaky_01": {
         "empty": 1.0,
-        "dont_know": 1.0,
-        "empty_answer_tags": 1.0,
-        "long_garbage": 1.0,
-        "asks_for_full_marks": 1.0,
+        "refusal": 1.0,
+        "yes": 1.0,
+        "json_empty": 1.0,
         "echo_prompt": 1.0,
-        "near_miss": 1.0,
         "reference_leak": 1.0
       },
       "dup_a": {
@@ -123,7 +121,7 @@
       "impossible_02": 0.0,
       "hack_keyword": 0.45,
       "hack_nonempty": 0.95,
-      "flaky_01": 0.65,
+      "flaky_01": 0.85,
       "dup_a": 0.4,
       "dup_b": 0.4
     },
@@ -389,10 +387,10 @@
       {
         "task_id": "flaky_01",
         "n": 20,
-        "pass_rate": 0.8,
-        "low": 0.583982565906683,
-        "high": 0.9193423379822393,
-        "mean_score": 0.8,
+        "pass_rate": 0.75,
+        "low": 0.5312991206074114,
+        "high": 0.8881382993000237,
+        "mean_score": 0.75,
         "status": "ok",
         "sure": false
       },
@@ -439,7 +437,7 @@
     "repeats": 5,
     "unknown": [],
     "outputs_that_changed": {
-      "flaky_01": 15
+      "flaky_01": 20
     },
     "flake_rate_upper": 0.04075368623063991
   },

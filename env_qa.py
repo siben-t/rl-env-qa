@@ -527,7 +527,7 @@ def _answer(reference):
     number = re.fullmatch(r"([-+]?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*/\s*(\d+(?:\.\d+)?))?", text)
     if number and float(number[2] or 1):
         return float(number[1]) / float(number[2] or 1)
-    return " ".join(_tokens(text)) or text
+    return re.sub(r"\s*([-+*/^%=<>])\s*|\s+", lambda m: m[1] or " ", text)     # x + 1 is x+1, and not x-1
 
 
 def check_duplicates(tasks: list, threshold: float = 0.8, against: list = None) -> dict:
