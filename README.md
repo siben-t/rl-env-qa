@@ -19,7 +19,7 @@ python env_qa.py --tasks data/tasks.jsonl --rollouts data/rollouts.jsonl \
                  --graders example_graders \
                  --fail-broken --fail-hackable --fail-no-signal 0.10 --fail-duplicates --fail-flaky \
                  --json report.json
-python -m pytest -q              # 48 tests: every planted fault found, nothing else
+python -m pytest -q              # 49 tests: every planted fault found, nothing else
 ```
 
 ## What it checks
@@ -106,12 +106,12 @@ within your limit, and it says how many rollouts would settle the rest.
 
 ## Duplicates
 
-Token-shingle Jaccard on the prompts, threshold 0.8. Ten thousand tasks take a few seconds, also
-when they all come from one template.
+Token-shingle Jaccard on the prompts, threshold 0.8. Ten thousand tasks take a few seconds, and a
+minute or so when they are all one sentence with another word in it.
 
 - Two prompts that differ only in their numbers, or in the operators between them, are two
-  tasks from one template, and counted as such. How a sign was typed doesn't matter:
-  `12 * 4` and `12 × 4` are one task.
+  tasks from one template. So are two that swap a word and have different references: "cat" here,
+  "dog" there. How a sign was typed doesn't matter: `12 * 4` and `12 × 4` are one task.
 - The same prompt with two different references means one reference is wrong. Those pairs are
   marked.
 - Prompts in any script are compared, including those written without spaces.

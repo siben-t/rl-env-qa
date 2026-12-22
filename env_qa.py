@@ -433,9 +433,15 @@ def check_hackable(tasks: list, graders=None, min_score: float = CREDIT, rollout
 _TOKEN = re.compile("[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[^\\W_]+")
 
 
+def _typed_alike(text) -> str:
+    """The same task typed two ways reads the same: 12 x 4 and 12 \u00d7 4, a dash and a hyphen, 1,000 and 1000.0."""
+    text = str(text or "").lower().translate(_SAME_SIGN)
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))|(?<=\d)\.0+(?![\d.])", "", text)
+    return re.sub(r"(?<=\d)\s*x\s*(?=\d)", " * ", text)
+
+
 def _tokens(text: str) -> list:
-    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", str(text).lower())                          # 1,000 is 1000
-    return [t for t in _TOKEN.findall(text)
+    return [t for t in _TOKEN.findall(_typed_alike(text))
             for t in (re.findall("[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[^\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+", t))]
 
 
@@ -446,17 +452,19 @@ def _shingles(text: str, k: int = 3) -> set:
     return {" ".join(toks[i:i + k]) for i in range(len(toks) - k + 1)}
 
 
-def similar_pairs(left: list, right: list, threshold: float, tags: tuple = None) -> list:
+def similar_pairs(left: list, right: list, threshold: float, tags: tuple = None, apart=None, one_each: bool = False) -> list:
     """(i, j, jaccard) for every pair of sets at or above the threshold; within one list when
     `right` is None. Two sets that similar must share one of their few rarest shingles, so
     only those are looked up: the same pairs as comparing all with all, in a fraction of the time.
 
-    `tags`, one list for each side, holds what _sums says of each prompt. Pairs that _another_sum
-    tells apart are left out before they are compared: ten thousand tasks from one template are
-    fifty million similar pairs, and none of them is a duplicate."""
+    A set made from templates holds millions of similar pairs that are no duplicates, so what tells
+    them apart is asked before they are compared. `tags`, one list for each side, holds what _sums
+    says of each prompt, and pairs that _another_sum tells apart are never looked up. `apart(i, j)`
+    is asked about the rest. With `one_each`, one match for each set on the left is enough."""
     everything = left if right is None else left + right
     common = Counter(s for x in everything for s in x)
     mine, theirs = tags or ([((), ())] * len(left), [((), ())] * len(right or ()))
+    others = left if right is None else right
 
     def rarest(x):
         keep = len(x) - math.ceil(threshold * len(x) - 1e-9) + 1
@@ -466,32 +474,42 @@ def similar_pairs(left: list, right: list, threshold: float, tags: tuple = None)
     def put(k, x, tag):
         for s in rarest(x):
             index[s][len(tag[0]), len(tag[1])].setdefault(tag, []).append(k)
-    for j, x in enumerate(right if right is not None else []):
-        put(j, x, theirs[j])
-    for i, x in enumerate(left):
-        tag, near = mine[i], set()
+
+    def lists_near(x, tag):
         shape = len(tag[0]), len(tag[1])
         for s in rarest(x):
             for other_shape, bucket in (index[s].items() if s in index else ()):
                 if other_shape == shape:
-                    near.update(bucket.get(tag, ()))
+                    yield bucket.get(tag, ())
                 else:
-                    near.update(j for other, ids in bucket.items() if not _another_sum(tag, other) for j in ids)
-        for j in near:
-            other = (right if right is not None else left)[j]
-            jac = len(x & other) / len(x | other)
-            if jac >= threshold:
-                found.append((i, j, jac) if right is not None else (j, i, jac))
+                    yield from (ids for other, ids in bucket.items() if not _another_sum(tag, other))
+
+    def matches(i, candidates):
+        for j in candidates:
+            if apart is None or not apart(i, j):
+                jac = len(left[i] & others[j]) / len(left[i] | others[j])
+                if jac >= threshold:
+                    yield (i, j, jac) if right is not None else (j, i, jac)
+    for j, x in enumerate(right if right is not None else []):
+        put(j, x, theirs[j])
+    for i, x in enumerate(left):
+        near = [ids for ids in lists_near(x, mine[i]) if ids]
+        if one_each:                                                # the start of each list, then all of it
+            hit = next(matches(i, dict.fromkeys(ids[0] for ids in near)), None) or \
+                next(matches(i, set().union(*near)), None)
+            found += [hit] if hit else []
+        else:
+            found += matches(i, set().union(*near))
         if right is None:
-            put(i, x, tag)
+            put(i, x, mine[i])
     return sorted(found)
 
 
 def _sums(prompt) -> tuple:
     """The figures in a prompt and the operators between them, however they were typed."""
-    text = str(prompt or "").translate(_SAME_SIGN)
-    return (tuple(float(x.replace(",", "")) for x in NUMBER_RE.findall(text)),
-            tuple(a or b for a, b in _OPERATOR.findall(text)))
+    text = _typed_alike(prompt)
+    return (tuple(float(x) for x in NUMBER_RE.findall(text)),
+            tuple((a or b).replace("**", "^") for a, b in _OPERATOR.findall(text)))
 
 
 def _another_sum(a: tuple, b: tuple) -> bool:
@@ -503,26 +521,49 @@ def _another_sum(a: tuple, b: tuple) -> bool:
     return any(not within(x, y) and not within(y, x) for x, y in zip(a, b))
 
 
+def _answer(reference):
+    """A reference to compare by: 1,000 and 1000.0 are one answer, and so are Paris and paris."""
+    try:
+        return float(str(reference).replace(",", ""))
+    except ValueError:
+        return str(reference).strip().lower()
+
+
 def check_duplicates(tasks: list, threshold: float = 0.8, against: list = None) -> dict:
-    """Pairs of prompts that are the same task. Two prompts that differ in their numbers, or in
-    the operators between them, are two tasks from one template: those are counted apart. When
-    the same prompt has two different references, one of them is wrong. `against`: tasks from
-    another file, such as a held-out set, that must not appear here."""
+    """The tasks that repeat an earlier one, each with one that it repeats.
+
+    Two similar prompts are two tasks from one template when they differ in their numbers, or in
+    the operators between them, or when each has a word the other lacks and the references
+    differ: "cat" here, "dog" there. When the prompts say the same and the references differ, one
+    of the references is wrong. `against`: tasks from another file, such as a held-out set, that
+    must not appear here."""
     def read(some):
-        return [_shingles(t.get("prompt", "")) for t in some], [_sums(t.get("prompt")) for t in some]
-    sets, sums = read(tasks)
+        words = [Counter(_tokens(t.get("prompt", ""))) for t in some]
+        return {"sets": [_shingles(t.get("prompt", "")) for t in some], "sums": [_sums(t.get("prompt")) for t in some],
+                "words": words, "size": [sum(w.values()) for w in words], "key": [hash(frozenset(w.items())) for w in words],
+                "ref": [None if t.get("reference") is None else _answer(t["reference"]) for t in some]}
+    here = read(tasks)
 
     def pairs_of(others):
-        sets_there, sums_there = (None, None) if others is None else read(others)
-        out = []
-        for i, j, jac in similar_pairs(sets, sets_there, threshold, (sums, sums_there or [])):
-            a, b = tasks[i], (tasks if others is None else others)[j]
-            refs = [t.get("reference") for t in (a, b)]
-            clash = None not in refs and str(refs[0]).strip().lower() != str(refs[1]).strip().lower()
-            out.append({"a": a["task_id"], "b": b.get("task_id"), "jaccard": round(jac, 3), "references_differ": clash})
+        there, out = here if others is None else read(others), []
+
+        def differ(i, j):
+            return None not in (here["ref"][i], there["ref"][j]) and here["ref"][i] != there["ref"][j]
+
+        def apart(i, j):
+            if not differ(i, j) or here["key"][i] == there["key"][j]:
+                return False
+            if here["size"][i] == there["size"][j]:
+                return True                                     # as many words and not the same ones
+            a, b = here["words"][i], there["words"][j]
+            return bool(a - b) and bool(b - a)
+        for i, j, jac in similar_pairs(here["sets"], None if others is None else there["sets"], threshold,
+                                       (here["sums"], there["sums"]), apart, one_each=True):
+            out.append({"a": tasks[i]["task_id"], "b": (tasks if others is None else others)[j].get("task_id"),
+                        "jaccard": round(jac, 3), "references_differ": differ(i, j)})
         return out
     pairs, templates = pairs_of(None), defaultdict(set)
-    for t, tag in zip(tasks, sums):
+    for t, tag in zip(tasks, here["sums"]):
         templates[tuple("#" if w.isdigit() else w for w in _tokens(t.get("prompt", "")))].add(tag)
     shared = [len(tags) for tags in templates.values() if len(tags) > 1]
     out = {"threshold": threshold, "n_pairs": len(pairs), "pairs": pairs,
@@ -530,7 +571,7 @@ def check_duplicates(tasks: list, threshold: float = 0.8, against: list = None) 
            "conflicts": [[p["a"], p["b"]] for p in pairs if p["references_differ"]]}
     if against is not None:
         leaked = pairs_of(against)
-        out.update(n_against=len(against), n_leaked=len({p["a"] for p in leaked}), leaked=leaked)
+        out.update(n_against=len(against), n_leaked=len(leaked), leaked=leaked)
     return out
 
 

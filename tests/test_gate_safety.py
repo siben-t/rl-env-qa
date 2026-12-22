@@ -230,7 +230,8 @@ def test_a_leak_is_found_however_it_was_typed():                                
     war = "Name one cause of the war of {} that historians still argue about, and say why they do."
     for a, b in (("12 * 4 is what?", "12 \u00d7 4 is what?"), (war.format("1914-1918"), war.format("1914\u20131918")),
                  ("Is 5 >= 4 or not?", "Is 5 \u2265 4 or not?"), ("Is 7 - 2 five?", "Is 7 \u2212 2 five?"),
-                 ("Add 1,000 to it", "Add 1000 to it"),
+                 ("Add 1,000 to it", "Add 1000.0 to it"), ("What is 6 * 7?", "What is 6 x 7?"),
+                 ("What is 2^10?", "What is 2**10?"),
                  ("Reason step-by-step about the time zones here", "Reason step by step about the time zones here")):
         assert pairs(a, b) == 1, (a, b)
     apart = env_qa._another_sum
@@ -272,6 +273,19 @@ def test_the_fast_search_finds_what_comparing_all_pairs_finds():
         assert [(i, j) for i, j, _ in similar_pairs(sets[:150], sets[150:], threshold)] == across
 
 
+def test_another_word_and_another_answer_is_another_task():                              # found in review: "one is wrong"
+    text = ("Translate the {} word below into plain modern French, keep its gender in mind, add one short example sentence for a "
+            "learner who has just started out, and end with a note on how it is said in Quebec. The word is {}.")
+    cat, dog = (task(w, prompt=text.format("English", w), kind="contains", reference=r) for w, r in (("cat", "chat"), ("dog", "chien")))
+    again = task("again", prompt=text.format("English", "cat") + " Thank you.", kind="contains", reference="Chat ")
+    wrong = task("wrong", prompt=text.format("single English", "dog"), kind="contains", reference="loup")
+    d = check_duplicates([cat, dog, again, wrong])
+    assert [(p["a"], p["b"]) for p in d["pairs"]] == [("cat", "again"), ("dog", "wrong")] and d["conflicts"] == [["dog", "wrong"]]
+    bare = [{k: v for k, v in t.items() if k != "reference"} for t in (cat, dog)]
+    assert check_duplicates(bare)["n_pairs"] == 1                           # nothing says that they are two
+    assert check_duplicates([cat], against=[dog])["n_leaked"] == 0 and check_duplicates([cat], against=[again])["n_leaked"] == 1
+
+
 def test_a_big_set_from_one_template_takes_seconds():
     """Every pair is similar and none is a duplicate, but for the one that was planted."""
     text = ("A farmer has {} sheep in the north field and wants to split them evenly between the two barns behind the old mill "
@@ -283,7 +297,7 @@ def test_a_big_set_from_one_template_takes_seconds():
     assert (d["n_templates"], d["n_tasks_from_templates"]) == (1, 6000) and time.time() - start < 30
 
 
-def test_ten_thousand_tasks_take_seconds():                                             # v1: half an hour
+def test_ten_thousand_tasks_take_seconds():                                             # v1: minutes
     rng = random.Random(6)
     words = [f"w{i}" for i in range(3000)]
     tasks = [task(f"t{i}", prompt=" ".join(rng.choices(words, k=40))) for i in range(10_000)]
