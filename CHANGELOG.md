@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1 (2026-12-21)
+
+- An option given twice is an error. Of two `--against` files only the last was compared, so a task
+  leaked into the first went unseen, and `--fail-leaked` exited 0.
+
 ## 2.0 (2026-12-21)
 
 **Fixed: gates that opened when they shouldn't**

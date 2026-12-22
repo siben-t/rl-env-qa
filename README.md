@@ -21,7 +21,7 @@ python env_qa.py --tasks data/tasks.jsonl --rollouts data/rollouts.jsonl \
                  --graders example_graders \
                  --fail-broken --fail-hackable --fail-no-signal 0.10 --fail-duplicates --fail-flaky \
                  --json report.json
-python -m pytest -q              # 49 tests: every planted fault found, nothing else
+python -m pytest -q              # 50 tests: every planted fault found, nothing else
 ```
 
 ## What it checks

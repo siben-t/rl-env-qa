@@ -61,7 +61,7 @@ import sys
 import tempfile
 from collections import Counter, defaultdict
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 EXIT_OK, EXIT_FAIL, EXIT_BAD_INPUT = 0, 1, 2
 NAN = float("nan")
 _DONE = "ENV_QA_DONE"                       # where the child process leaves its verdict
@@ -102,6 +102,25 @@ _OPERATOR = re.compile(r"(?<=[\w)\]])\s*(\*\*|//|<=|>=|==|!=|[+*^%=<>])\s*(?=[\w
 _SAME_SIGN = str.maketrans({**dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2212", "-"),
                             **dict.fromkeys("\u00d7\u00b7\u22c5\u2217", "*"), "\u00f7": "/", "\u2264": "<=", "\u2265": ">=",
                             "\u2260": "!="})
+
+
+class _Once(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        given = namespace.__dict__.setdefault("_given", set())
+        if option_string and self.dest in given:
+            parser.error(f"{option_string} is given twice, and only one would be used")
+        given.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
+class Parser(argparse.ArgumentParser):
+    """An option given twice is an error. argparse goes by the last one without a word, and a
+    leak into the first of two --against files would then go unseen."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in (None, "store"):
+            self.register("action", name, _Once)
 
 
 # --------------------------------------------------------------------------
@@ -667,7 +686,7 @@ def json_safe(x):
 # --------------------------------------------------------------------------
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="env-qa", description=__doc__.split("\n\n")[0])
+    p = Parser(prog="env-qa", description=__doc__.split("\n\n")[0])
     p.add_argument("--tasks", required=True)
     p.add_argument("--rollouts", help="JSONL of task_id, output; several per task")
     p.add_argument("--graders", metavar="MODULE", help="module with callable graders")

@@ -337,3 +337,13 @@ def test_the_report_is_repeatable_strict_and_names_its_data(tmp_path):
     assert env_qa.fingerprints({"/a/train/t.jsonl": "1", "/a/eval/t.jsonl": "2"}) == {"eval/t.jsonl": "2", "train/t.jsonl": "1"}
     assert {"check", "subject", "value", "low", "high", "limit", "kind", "n", "unit", "state"} <= set(report["readings"][0])
     assert len(report["hackable"]["probes"]) == len(env_qa.PROBES) + len(env_qa.BUILT_PROBES)
+
+
+def test_a_second_held_out_file_does_not_hide_the_first(tmp_path):
+    """The task leaked into one.jsonl. argparse would go by two.jsonl and say nothing."""
+    one, two = tmp_path / "one.jsonl", tmp_path / "two.jsonl"
+    one.write_text(json.dumps(task()) + "\n")
+    two.write_text(json.dumps(dict(task(), task_id="other", prompt="Name the largest planet.")) + "\n")
+    assert run(tmp_path, [task()], "--against", one, "--fail-leaked").returncode == 1
+    both = run(tmp_path, [task()], "--against", one, "--against", two, "--fail-leaked")
+    assert both.returncode == 2 and "twice" in both.stderr
