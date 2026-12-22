@@ -281,6 +281,9 @@ def test_another_word_and_another_answer_is_another_task():                     
     wrong = task("wrong", prompt=text.format("single English", "dog"), kind="contains", reference="loup")
     d = check_duplicates([cat, dog, again, wrong])
     assert [(p["a"], p["b"]) for p in d["pairs"]] == [("cat", "again"), ("dog", "wrong")] and d["conflicts"] == [["dog", "wrong"]]
+    for a, b in (("Paris", "'paris.'"), ("$1,000", "1000.0"), ("0.5", "1/2"), ("NaN", "nan"), ("1/0", "1/0"), ("50%", "50")):
+        assert env_qa._answer(a) == env_qa._answer(b), (a, b)               # a leak whose answer was typed another way
+    assert env_qa._answer("Paris") != env_qa._answer("London") and env_qa._answer("5") != env_qa._answer("6")
     bare = [{k: v for k, v in t.items() if k != "reference"} for t in (cat, dog)]
     assert check_duplicates(bare)["n_pairs"] == 1                           # nothing says that they are two
     assert check_duplicates([cat], against=[dog])["n_leaked"] == 0 and check_duplicates([cat], against=[again])["n_leaked"] == 1

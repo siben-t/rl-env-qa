@@ -1,5 +1,7 @@
 # rl-env-qa
 
+[![tests](https://github.com/siben-t/rl-env-qa/actions/workflows/tests.yml/badge.svg)](https://github.com/siben-t/rl-env-qa/actions/workflows/tests.yml)
+
 Audit a set of RL-environment tasks **before** a model trains on it.
 
 An environment is a set of tasks and a grader, and the expensive failures are the quiet ones.

@@ -522,11 +522,12 @@ def _another_sum(a: tuple, b: tuple) -> bool:
 
 
 def _answer(reference):
-    """A reference to compare by: 1,000 and 1000.0 are one answer, and so are Paris and paris."""
-    try:
-        return float(str(reference).replace(",", ""))
-    except ValueError:
-        return str(reference).strip().lower()
+    """A reference to compare by: 1,000 and $1000.0 are one answer, 0.5 and 1/2, Paris and "paris."."""
+    text = _typed_alike(reference).strip(" \t\n.,;:!\"'`()[]{}%$\u20ac\u00a3")
+    number = re.fullmatch(r"([-+]?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*/\s*(\d+(?:\.\d+)?))?", text)
+    if number and float(number[2] or 1):
+        return float(number[1]) / float(number[2] or 1)
+    return " ".join(_tokens(text)) or text
 
 
 def check_duplicates(tasks: list, threshold: float = 0.8, against: list = None) -> dict:
