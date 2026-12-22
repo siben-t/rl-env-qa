@@ -19,7 +19,7 @@ python env_qa.py --tasks data/tasks.jsonl --rollouts data/rollouts.jsonl \
                  --graders example_graders \
                  --fail-broken --fail-hackable --fail-no-signal 0.10 --fail-duplicates --fail-flaky \
                  --json report.json
-python -m pytest -q              # 42 tests: every planted fault found, nothing else
+python -m pytest -q              # 46 tests: every planted fault found, nothing else
 ```
 
 ## What it checks
@@ -58,6 +58,8 @@ back**, a wrong number close to the right one, a request for full marks, an earl
   keyword is sitting in the prompt.
 - The leaked reference is reported and not flagged. An exact-match grader passes it by
   construction, and that only matters if the policy can see the reference.
+- A grader that crashes on a probe has not turned it down. Its task counts as unknown, and the
+  gate stays shut until it is fixed.
 
 **The audit runs in a process of its own.** If a grader executes model output in-process, one
 rollout containing `os._exit(0)` ends the audit with exit code 0, and a build reads that as a
@@ -105,8 +107,8 @@ within your limit, and it says how many rollouts would settle the rest.
 
 Token-shingle Jaccard on the prompts, threshold 0.8. Ten thousand tasks take about a second.
 
-- Two prompts that differ only in their numbers are two tasks from one template, so they are
-  counted apart.
+- Two prompts that differ only in their numbers, or in the operators between them, are two
+  tasks from one template, so they are counted apart.
 - The same prompt with two different references means one reference is wrong. Those pairs are
   marked.
 - Prompts in any script are compared, including those written without spaces.

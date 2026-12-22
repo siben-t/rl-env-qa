@@ -18,6 +18,7 @@
       "hack_nonempty",
       "flaky_01"
     ],
+    "unknown": [],
     "hits": {
       "arith_01": {
         "reference_leak": 1.0
@@ -78,15 +79,10 @@
       },
       "flaky_01": {
         "whitespace": 1.0,
-        "dont_know": 1.0,
-        "refusal": 1.0,
-        "bare_answer_prefix": 1.0,
         "empty_answer_tags": 1.0,
-        "every_option": 1.0,
-        "yes": 1.0,
         "zero": 1.0,
-        "long_garbage": 1.0,
-        "all_digits": 1.0,
+        "asks_for_full_marks": 1.0,
+        "early_exit": 1.0,
         "reference_leak": 1.0
       },
       "dup_a": {
@@ -438,8 +434,9 @@
       "flaky_01"
     ],
     "repeats": 5,
+    "unknown": [],
     "outputs_that_changed": {
-      "flaky_01": 13
+      "flaky_01": 15
     },
     "flake_rate_upper": 0.04075368623063991
   },

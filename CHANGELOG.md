@@ -12,12 +12,14 @@
 - Rollouts for tasks that aren't in the task file were ignored. They are an error.
 
 **Fixed: findings**
-- A grader that crashed on an odd output stopped the audit with a traceback. It is a finding.
+- A grader that crashed on an odd output stopped the audit with a traceback. It is a finding, and
+  until it is fixed nobody knows whether that grader is hackable or flaky, so those gates stay
+  shut too.
 - A grader that fails its own reference answer was graded, and the score ignored.
 - A task was called impossible after a handful of failures. Each pass rate has an interval, and
   the report says how many rollouts would settle it.
-- Prompts from one template with different numbers were called duplicates. Prompts without Latin
-  letters were never compared.
+- Prompts from one template with different numbers or operators were called duplicates. Prompts
+  without Latin letters were never compared.
 - The numeric grader read "41-42" as −42 and "1,234" as 234.
 - An invalid pattern ended in a traceback. It is a malformed task.
 - Partial credit under 0.5 was never flagged, even where honest rollouts earn less.

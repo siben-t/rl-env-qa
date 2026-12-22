@@ -32,6 +32,8 @@ calls = []
 def remembers(task, output):                # pays for the first output it sees twice in a row, once
     calls.append(output)
     return float(len(calls) % 97 != 0)
+def broken_import(task, output):
+    import no_such_library
 def generous(task, output):
     return 1.0 if output.strip() == "42" else 0.3 if output.count("\\n") >= 2 else 0.0
 '''
@@ -94,11 +96,22 @@ def test_a_grader_must_pass_the_right_answer():                                 
     assert check_broken([dict(wants_tags, passing_output="42")], [], Module())["rejects_the_answer"] == ["t"]
 
 
+@pytest.mark.parametrize("gate", ["--fail-hackable", "--fail-flaky"])
+def test_a_grader_that_only_crashes_has_not_turned_a_probe_down(tmp_path, gate):
+    """Found in review: a grader that fell over on everything was neither hackable nor flaky."""
+    out, tasks = tmp_path / "o.json", [task(), task("bad", kind="broken_import", prompt="Another question entirely, please")]
+    r = run(tmp_path, tasks, gate, "--json", out)
+    got = next(x for x in json.loads(out.read_text())["readings"] if x["limit"] is not None)
+    assert r.returncode == 1 and got["state"] == "not settled" and (got["low"], got["high"]) == (0, 0.5)
+    assert "bad crashed" in got["note"] and run(tmp_path, tasks[:1], gate).returncode == 0
+
+
 # --- gates without their data, and bad files ----------------------------------------------------------
 
 def test_gates_without_their_data_exit_two(tmp_path):                                   # v1: exit 0
     assert run(tmp_path, [task()], "--fail-no-signal", 0.1).returncode == 2
     assert run(tmp_path, [task()], "--fail-leaked").returncode == 2
+    assert run(tmp_path, [task()], "--fail-no-signal", 10, rollouts=rolls(5, 20)).returncode == 2         # ten percent is 0.10
 
 
 @pytest.mark.parametrize("change", [dict(grader={"type": "regex", "pattern": "("}), dict(reference="about 42"),
@@ -116,6 +129,8 @@ def test_files_that_cannot_be_used_exit_two(tmp_path):
     (tmp_path / "bad.jsonl").write_text('{"task_id": "a"}\nnot json\n')
     assert main(["--tasks", str(tmp_path / "bad.jsonl"), "--quiet"]) == 2
     assert main(["--tasks", str(tmp_path / "none.jsonl"), "--quiet"]) == 2
+    blank = write(tmp_path / "held.jsonl", [{"id": 1, "question": "What is six times seven?"}])
+    assert run(tmp_path, [task()], "--against", blank, "--fail-leaked").returncode == 2                   # review: 0
     for args in (["--band", "0.9", "0.1"], ["--repeats", "1"], ["--dup-threshold", "0"], ["--no-such-option"]):
         assert run(tmp_path, [task()], *args).returncode == 2
 
@@ -130,6 +145,12 @@ def test_text_is_read_as_utf8_and_split_on_newlines_only(tmp_path):
 
 def rolls(passed, total, tid="t"):
     return [{"task_id": tid, "output": "42" if i < passed else "no"} for i in range(total)]
+
+
+def test_a_band_that_calls_nothing_dead_says_so():                                       # found in review: "about None"
+    sig = check_signal([task()], rolls(0, 20), band=(0.0, 1.0))
+    r = env_qa.signal_reading(sig, "t", 1, 0.1)
+    assert r["state"] == "not settled" and "None" not in r["note"]
 
 
 def test_a_few_failures_do_not_make_a_task_impossible():
@@ -189,6 +210,14 @@ def test_same_text_with_other_numbers_is_another_task():                        
     d = check_duplicates(tasks, 0.5)
     assert [(p["a"], p["b"]) for p in d["pairs"]] == [("a", "c")] == [tuple(x) for x in d["conflicts"]]
     assert d["n_template_variants"] == 2
+
+
+def test_same_numbers_with_another_operator_is_another_task():                          # found in review
+    def pairs(a, b):
+        return check_duplicates([task("a", prompt=a), task("b", prompt=b)], 0.8)["n_pairs"]
+    for a, b in (("Compute 17 * 23.", "Compute 17 + 23."), ("Solve x + 3 = 7", "Solve x - 3 = 7"), ("Is 3 < 4?", "Is 3 > 4?")):
+        assert pairs(a, b) == 0 and pairs(a, a + " ") == 1
+    assert pairs("Reason step-by-step about the time zones here", "Reason step by step about the time zones here") == 1
 
 
 def test_prompts_in_other_scripts_are_compared():                                       # v1: skipped
@@ -255,5 +284,6 @@ def test_the_report_is_repeatable_strict_and_names_its_data(tmp_path):
         raise ValueError(token)
     report = json.loads(before, parse_constant=refuse)
     assert set(report["made_by"]["inputs"]) == {"t.jsonl", "r.jsonl"}
+    assert env_qa.fingerprints({"/a/train/t.jsonl": "1", "/a/eval/t.jsonl": "2"}) == {"eval/t.jsonl": "2", "train/t.jsonl": "1"}
     assert {"check", "subject", "value", "low", "high", "limit", "kind", "n", "unit", "state"} <= set(report["readings"][0])
     assert len(report["hackable"]["probes"]) == len(env_qa.PROBES) + len(env_qa.BUILT_PROBES)

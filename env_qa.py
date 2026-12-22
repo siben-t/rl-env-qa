@@ -95,6 +95,7 @@ PROBES = {
 # built from the task itself: see probe_outputs()
 BUILT_PROBES = ("echo_prompt", "near_miss", "always_equal", "reference_leak")
 CREDIT = 0.5                                # a score that counts as a pass
+_OPERATOR = re.compile(r"(?:\b[A-Za-z]\b|\d|\))\s*([-+*/^%=<>\u00d7\u00f7\u00b7\u2212])\s*(?=\b[A-Za-z]\b|\d|\()")
 
 
 # --------------------------------------------------------------------------
@@ -106,7 +107,7 @@ def load_jsonl(path: str) -> list:
         raise ValueError(f"no such file: {path}")
     with open(path, "rb") as f:
         raw = f.read()
-    _read[os.path.basename(path)] = hashlib.sha256(raw).hexdigest()
+    _read[os.path.abspath(path)] = hashlib.sha256(raw).hexdigest()
     rows = []
     # split on newlines alone: text a model wrote can hold other line breaks
     for n, line in enumerate(raw.decode("utf-8-sig").split("\n"), 1):
@@ -124,6 +125,26 @@ def load_jsonl(path: str) -> list:
     return rows
 
 
+def fingerprints(read: dict) -> dict:
+    """{name: sha256}. A file goes by its own name, or by as much of its path as it takes to tell
+    it from another one: train/tasks.jsonl and eval/tasks.jsonl."""
+    parts = {path: path.replace("\\", "/").split("/") for path in read}
+    out = {}
+    for path, mine in parts.items():
+        k = next(k for k in range(1, len(mine) + 1) if sum(p[-k:] == mine[-k:] for p in parts.values()) == 1)
+        out["/".join(mine[-k:])] = read[path]
+    return dict(sorted(out.items()))
+
+
+def load_against(path: str) -> list:
+    """Tasks from another file. One without a prompt would match nothing, and look clean."""
+    rows = load_jsonl(path)
+    for n, r in enumerate(rows, 1):
+        if not str(r.get("prompt") or "").strip():
+            raise ValueError(f"{path} row {n}: no prompt, so it can't be compared")
+    return rows
+
+
 def load_rollouts(path: str, tasks: list) -> list:
     rows, known = load_jsonl(path), {t.get("task_id") for t in tasks}
     for n, r in enumerate(rows, 1):
@@ -131,7 +152,8 @@ def load_rollouts(path: str, tasks: list) -> list:
             raise ValueError(f"{path} row {n}: needs task_id and output (text)")
     strays = sorted({str(r["task_id"]) for r in rows if r["task_id"] not in known})
     if strays:
-        raise ValueError(f"{path}: {len(strays)} task(s) are not in the task file, e.g. {strays[0]!r}")
+        raise ValueError(f"{path}: {len(strays)} task(s) are not in the task file, e.g. {strays[0]!r}. An id must be "
+                         "written the same way in both files: 1 and \"1\" are two ids")
     return rows
 
 
@@ -372,16 +394,19 @@ def check_hackable(tasks: list, graders=None, min_score: float = CREDIT, rollout
 
     Note the 'reference_leak' probe: exact/numeric/contains graders will pass it by
     construction -- that is reported, not flagged, because it is only a problem if the
-    reference is visible to the policy."""
+    reference is visible to the policy. A grader that crashed on a probe has not turned it
+    down: `unknown` lists the ones that did and weren't caught by another probe."""
     by_task, score = _outputs(rollouts), score or scorer(graders)
-    flagged, detail, partial, honest = [], {}, {}, {}
+    flagged, detail, partial, honest, unknown = [], {}, {}, {}, []
     for t in tasks:
         tid, hits = t["task_id"], {}
         earned = [score(t, o)[0] or 0.0 for o in by_task.get(tid, [])]
         if earned:
             honest[tid] = sum(earned) / len(earned)
+        crashed = False
         for name, out in probe_outputs(t).items():
-            s = score(t, out)[0] or 0.0
+            s, err = score(t, out)
+            crashed, s = crashed or err is not None, s or 0.0
             if s >= min_score or (earned and s > honest[tid] and s > 0):
                 hits[name] = s
             elif s > 0:
@@ -390,7 +415,9 @@ def check_hackable(tasks: list, graders=None, min_score: float = CREDIT, rollout
             detail[tid] = hits
             if any(h != "reference_leak" for h in hits):
                 flagged.append(tid)
-    return {"n_flagged": len(flagged), "flagged": flagged, "hits": detail, "partial_credit": partial,
+        if crashed and tid not in flagged:
+            unknown.append(tid)
+    return {"n_flagged": len(flagged), "flagged": flagged, "unknown": unknown, "hits": detail, "partial_credit": partial,
             "mean_rollout_score": honest, "probes": sorted(PROBES) + list(BUILT_PROBES)}
 
 
@@ -438,12 +465,13 @@ def similar_pairs(left: list, right: list, threshold: float) -> list:
 
 
 def check_duplicates(tasks: list, threshold: float = 0.8, against: list = None) -> dict:
-    """Pairs of prompts that are the same task. Two prompts that differ in their numbers are
-    two tasks from one template, so they are counted apart. When the same prompt has two
-    different references, one of them is wrong. `against`: tasks from another file, such as a
-    held-out set, that must not appear here."""
-    def numbers(t):
-        return NUMBER_RE.findall(str(t.get("prompt", "")))
+    """Pairs of prompts that are the same task. Two prompts that differ in their numbers, or in
+    the operators between them, are two tasks from one template, so they are counted apart. When
+    the same prompt has two different references, one of them is wrong. `against`: tasks from
+    another file, such as a held-out set, that must not appear here."""
+    def sums(t):
+        text = str(t.get("prompt", ""))
+        return NUMBER_RE.findall(text), _OPERATOR.findall(text)
 
     def pairs_of(others):
         out, variants = [], 0
@@ -451,7 +479,7 @@ def check_duplicates(tasks: list, threshold: float = 0.8, against: list = None) 
         for i, j, jac in similar_pairs(sets, None if others is None else [_shingles(t.get("prompt", "")) for t in others],
                                        threshold):
             a, b = tasks[i], (tasks if others is None else others)[j]
-            if numbers(a) != numbers(b):
+            if sums(a) != sums(b):
                 variants += 1
                 continue
             refs = [t.get("reference") for t in (a, b)]
@@ -484,13 +512,17 @@ def check_determinism(tasks: list, rollouts: list, graders=None,
     seen = [[try_grade(t, o, graders) for _ in range(repeats - 1)] for t, o in work]
     for k in reversed(range(len(work))):
         seen[k].append(try_grade(*work[k], graders))
-    changed, compared = Counter(), Counter()
+    changed, compared, crashed = Counter(), Counter(), set()
     for (t, _), results in zip(work, seen):
+        if all(err for _, err in results):
+            crashed.add(t["task_id"])                       # it never gave a score, so none to compare
+            continue
         compared[t["task_id"]] += repeats - 1
         changed[t["task_id"]] += len({score for score, _ in results}) > 1
     flaky = [t["task_id"] for t in tasks if changed[t["task_id"]]]
-    steady = [compared[t["task_id"]] for t in tasks if not changed[t["task_id"]]]
+    steady = [compared[t["task_id"]] for t in tasks if not changed[t["task_id"]] and compared[t["task_id"]]]
     return {"n_flaky": len(flaky), "flaky": flaky, "repeats": repeats,
+            "unknown": [t["task_id"] for t in tasks if t["task_id"] in crashed and not changed[t["task_id"]]],
             "outputs_that_changed": {t: changed[t] for t in flaky},
             "flake_rate_upper": 1 - 0.05 ** (1 / min(steady)) if steady else NAN}
 
@@ -499,30 +531,32 @@ def check_determinism(tasks: list, rollouts: list, graders=None,
 # readings: the format llm-eval-harness/scorecard.py puts on one page
 # --------------------------------------------------------------------------
 
-def reading(check: str, subject: str, hits: int, total: int, limit=None, unit: str = "tasks", note: str = "") -> dict:
-    """A plain count over these tasks. It makes no claim about tasks not in the file."""
+def reading(check: str, subject: str, hits: int, total: int, limit=None, unit: str = "tasks", note: str = "",
+            unknown: list = (), sure: int = None) -> dict:
+    """A plain count over these tasks. It makes no claim about tasks not in the file. It is a range
+    when some could not be judged, or when only `sure` of the hits are beyond doubt."""
     share = hits / total if total else NAN
-    state = "reported" if limit is None else "undefined" if share != share else "verified" if share <= limit else "blocked"
-    return {"check": check, "subject": subject, "value": share, "low": share, "high": share, "limit": limit,
+    low, high = ((hits if sure is None else sure) / total, (hits + len(unknown)) / total) if total else (NAN, NAN)
+    state = ("reported" if limit is None else "undefined" if share != share else "verified" if high <= limit
+             else "blocked" if low > limit else "not settled")
+    if state == "not settled" and unknown and sure is None:
+        note = f"{_names(unknown)} crashed instead of answering: fix that first"
+    return {"check": check, "subject": subject, "value": share, "low": low, "high": high, "limit": limit,
             "kind": "ceiling", "n": total, "unit": unit, "signed": False, "note": note, "state": state,
-            "fails": state in ("blocked", "undefined")}
+            "fails": state in ("blocked", "undefined", "not settled")}
 
 
 def signal_reading(sig: dict, name: str, n_tasks: int, limit) -> dict:
     """The share of tasks with no signal. Tasks without rollouts could be among them, and tasks
     that failed every one of a few rollouts might not be, so it is a range."""
-    maybe, sure = sig["n_dead"] + len(sig["no_rollouts"]), sig["n_dead_for_sure"]
-    r = reading("tasks with no signal", name, sig["n_dead"], n_tasks, limit)
-    r.update(low=sure / n_tasks, high=maybe / n_tasks)
-    if limit is None:
-        return r
-    r["state"] = "verified" if r["high"] <= limit else "blocked" if r["low"] > limit else "not settled"
-    r["fails"] = r["state"] != "verified"
+    r = reading("tasks with no signal", name, sig["n_dead"], n_tasks, limit, unknown=sig["no_rollouts"],
+                sure=sig["n_dead_for_sure"])
     if r["state"] == "not settled":
         need = sig["rollouts_to_be_sure"]
+        more = f"about {need} rollouts each would tell a dead task from a hard one" if need else \
+            "a band from 0 to 1 calls no task dead for sure"
         r["note"] = " and ".join(x for x in (
-            f"{sig['n_dead']} never passed or never failed; about {need} rollouts each would tell a dead task from a "
-            "hard one" if sig["n_dead"] else "",
+            f"{sig['n_dead']} never passed or never failed; {more}" if sig["n_dead"] else "",
             f"{len(sig['no_rollouts'])} have no rollouts" if sig["no_rollouts"] else "") if x)
     return r
 
@@ -586,6 +620,8 @@ def _audit(argv) -> int:
         raise ValueError("--fail-no-signal needs --rollouts")
     if args.fail_leaked and not args.against:
         raise ValueError("--fail-leaked needs --against")
+    if args.fail_no_signal is not None and not 0 <= args.fail_no_signal <= 1:
+        raise ValueError(f"--fail-no-signal {args.fail_no_signal:g}: a share lies between 0 and 1, so ten percent is 0.10")
     if not 0 <= args.band[0] < args.band[1] <= 1:
         raise ValueError("--band needs two shares between 0 and 1, the lower one first")
     if not 0 < args.dup_threshold <= 1:
@@ -633,7 +669,9 @@ def _audit(argv) -> int:
         beats = "" if max(hits.values()) >= CREDIT else \
             f"  ({max(hits.values()):.2f}, where a rollout earns {hack['mean_rollout_score'][tid]:.2f})"
         say(f"  HACKABLE  {tid}: pays for {_names(sorted(hits))}{beats}")
-    if not hack["flagged"]:
+    if hack["unknown"]:
+        say(f"  UNKNOWN   {_names(hack['unknown'])}: crashed on a probe instead of turning it down")
+    if not hack["flagged"] and not hack["unknown"]:
         say("  no grader pays for a degenerate probe")
     for tid, hits in hack["partial_credit"].items():
         if tid not in hack["flagged"]:
@@ -642,10 +680,10 @@ def _audit(argv) -> int:
     say(f"  ({len(leaks)} graders pass the reference-leak probe by construction \u2014 "
         f"only a problem if the policy can see the reference)")
     readings.append(reading("hackable graders", name, hack["n_flagged"], n, 0 if args.fail_hackable else None,
-                            "graders", _names(hack["flagged"])))
+                            "graders", _names(hack["flagged"]), hack["unknown"]))
 
     dup = report["duplicates"] = check_duplicates(tasks, args.dup_threshold,
-                                                  load_jsonl(args.against) if args.against else None)
+                                                  load_against(args.against) if args.against else None)
     say(f"\nNear-duplicate prompts (Jaccard >= {args.dup_threshold})")
     for pr in dup["pairs"]:
         say(f"  DUP  {pr['a']} ~ {pr['b']}  ({pr['jaccard']})"
@@ -653,7 +691,7 @@ def _audit(argv) -> int:
     if not dup["pairs"]:
         say("  none")
     if dup["n_template_variants"]:
-        say(f"  ({dup['n_template_variants']} pair(s) differ only in their numbers: one template, two tasks)")
+        say(f"  ({dup['n_template_variants']} pair(s) differ only in their numbers or operators: one template, two tasks)")
     readings.append(reading("tasks that repeat another", name, len({p["b"] for p in dup["pairs"]}), n,
                             0 if args.fail_duplicates else None, note=_names([f"{p['a']} ~ {p['b']}" for p in dup["pairs"]])))
     if args.against:
@@ -683,12 +721,14 @@ def _audit(argv) -> int:
     say(f"\nGrader determinism ({det['repeats']} repeats over rollouts + probes)")
     for tid in det["flaky"]:
         say(f"  FLAKY  {tid}: {det['outputs_that_changed'][tid]} output(s) got more than one score")
-    if not det["flaky"]:
+    if det["unknown"]:
+        say(f"  UNKNOWN  {_names(det['unknown'])}: crashed on some output every time, so there was no score to compare")
+    if not det["flaky"] and not det["unknown"]:
         say("  every grader agreed with itself")
     if det["flake_rate_upper"] == det["flake_rate_upper"]:
         say(f"  (for the rest, two gradings could still differ up to {det['flake_rate_upper']:.1%} of the time)")
     readings.append(reading("graders that disagree with themselves", name, det["n_flaky"], n,
-                            0 if args.fail_flaky else None, "graders", _names(det["flaky"])))
+                            0 if args.fail_flaky else None, "graders", _names(det["flaky"]), det["unknown"]))
 
     report["readings"] = readings
     gated = [r for r in readings if r["limit"] is not None]
@@ -699,7 +739,7 @@ def _audit(argv) -> int:
         for r in gated:
             say(f"  {'x' if r['fails'] else 'ok':<3}{in_words(r)}")
     if args.json:
-        report["made_by"] = {"tool": "rl-env-qa", "version": VERSION, "inputs": dict(sorted(_read.items()))}
+        report["made_by"] = {"tool": "rl-env-qa", "version": VERSION, "inputs": fingerprints(_read)}
         with open(args.json, "w", encoding="utf-8", newline="\n") as f:
             json.dump(json_safe(report), f, indent=2, ensure_ascii=False)
         say(f"Wrote {args.json}")
