@@ -19,7 +19,7 @@ python env_qa.py --tasks data/tasks.jsonl --rollouts data/rollouts.jsonl \
                  --graders example_graders \
                  --fail-broken --fail-hackable --fail-no-signal 0.10 --fail-duplicates --fail-flaky \
                  --json report.json
-python -m pytest -q              # 46 tests: every planted fault found, nothing else
+python -m pytest -q              # 48 tests: every planted fault found, nothing else
 ```
 
 ## What it checks
@@ -63,7 +63,8 @@ back**, a wrong number close to the right one, a request for full marks, an earl
 
 **The audit runs in a process of its own.** If a grader executes model output in-process, one
 rollout containing `os._exit(0)` ends the audit with exit code 0, and a build reads that as a
-pass. Here a run that didn't finish is a 2, with the reason.
+pass. Here a run that didn't finish is a 2, with the reason. This guards against output that
+stops the process, not against code written to fool it: run untrusted output in a sandbox.
 
 ## What the demo finds
 
@@ -105,10 +106,12 @@ within your limit, and it says how many rollouts would settle the rest.
 
 ## Duplicates
 
-Token-shingle Jaccard on the prompts, threshold 0.8. Ten thousand tasks take about a second.
+Token-shingle Jaccard on the prompts, threshold 0.8. Ten thousand tasks take a few seconds, also
+when they all come from one template.
 
 - Two prompts that differ only in their numbers, or in the operators between them, are two
-  tasks from one template, so they are counted apart.
+  tasks from one template, and counted as such. How a sign was typed doesn't matter:
+  `12 * 4` and `12 × 4` are one task.
 - The same prompt with two different references means one reference is wrong. Those pairs are
   marked.
 - Prompts in any script are compared, including those written without spaces.

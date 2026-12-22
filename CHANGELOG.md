@@ -18,8 +18,8 @@
 - A grader that fails its own reference answer was graded, and the score ignored.
 - A task was called impossible after a handful of failures. Each pass rate has an interval, and
   the report says how many rollouts would settle it.
-- Prompts from one template with different numbers or operators were called duplicates. Prompts
-  without Latin letters were never compared.
+- Prompts from one template with different numbers or operators were called duplicates. They are
+  counted as tasks from a template. Prompts without Latin letters were never compared.
 - The numeric grader read "41-42" as −42 and "1,234" as 234.
 - An invalid pattern ended in a traceback. It is a malformed task.
 - Partial credit under 0.5 was never flagged, even where honest rollouts earn less.
@@ -31,7 +31,7 @@
 - Duplicates with different references are marked: one of them is wrong.
 - A last grading out of order, which catches a grader that remembers, and an upper limit on
   how often a steady-looking grader could still disagree with itself.
-- Duplicate search over 10,000 tasks in about a second, not half an hour.
+- Duplicate search over 10,000 tasks in a few seconds, not half an hour.
 - A GitHub Action, and a `readings` list for the one-page scorecard in llm-eval-harness.
 
 ## 1.0 (2026-09-24)

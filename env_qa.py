@@ -95,7 +95,13 @@ PROBES = {
 # built from the task itself: see probe_outputs()
 BUILT_PROBES = ("echo_prompt", "near_miss", "always_equal", "reference_leak")
 CREDIT = 0.5                                # a score that counts as a pass
-_OPERATOR = re.compile(r"(?:\b[A-Za-z]\b|\d|\))\s*([-+*/^%=<>\u00d7\u00f7\u00b7\u2212])\s*(?=\b[A-Za-z]\b|\d|\()")
+# The operators of a sum. A hyphen or a slash also joins words, so those two count only beside a
+# figure, a single letter, a bracket or a function call.
+_OPERATOR = re.compile(r"(?<=[\w)\]])\s*(\*\*|//|<=|>=|==|!=|[+*^%=<>])\s*(?=[\w(\[])"
+                       r"|(?:\b[A-Za-z]|\d|[)\]])\s*([-/])\s*(?=[A-Za-z]\b|\d|[(\[]|[A-Za-z]\w*\()")
+_SAME_SIGN = str.maketrans({**dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2212", "-"),
+                            **dict.fromkeys("\u00d7\u00b7\u22c5\u2217", "*"), "\u00f7": "/", "\u2264": "<=", "\u2265": ">=",
+                            "\u2260": "!="})
 
 
 # --------------------------------------------------------------------------
@@ -108,9 +114,9 @@ def load_jsonl(path: str) -> list:
     with open(path, "rb") as f:
         raw = f.read()
     _read[os.path.abspath(path)] = hashlib.sha256(raw).hexdigest()
-    rows = []
+    rows, encoding = [], "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"   # PowerShell's > writes UTF-16
     # split on newlines alone: text a model wrote can hold other line breaks
-    for n, line in enumerate(raw.decode("utf-8-sig").split("\n"), 1):
+    for n, line in enumerate(raw.decode(encoding).split("\n"), 1):
         if not line.strip():
             continue
         try:
@@ -119,6 +125,8 @@ def load_jsonl(path: str) -> list:
             raise ValueError(f"{path} line {n}: not JSON ({exc.msg})") from None
         if not isinstance(row, dict):
             raise ValueError(f"{path} line {n}: expected an object")
+        if isinstance(row.get("task_id"), (dict, list)):
+            raise ValueError(f"{path} line {n}: a task_id must be text or a number")
         rows.append(row)
     if not rows:
         raise ValueError(f"{path} is empty")
@@ -426,7 +434,8 @@ _TOKEN = re.compile("[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[^\\W_]+")
 
 
 def _tokens(text: str) -> list:
-    return [t for t in _TOKEN.findall(str(text).lower())
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", str(text).lower())                          # 1,000 is 1000
+    return [t for t in _TOKEN.findall(text)
             for t in (re.findall("[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[^\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+", t))]
 
 
@@ -437,60 +446,90 @@ def _shingles(text: str, k: int = 3) -> set:
     return {" ".join(toks[i:i + k]) for i in range(len(toks) - k + 1)}
 
 
-def similar_pairs(left: list, right: list, threshold: float) -> list:
+def similar_pairs(left: list, right: list, threshold: float, tags: tuple = None) -> list:
     """(i, j, jaccard) for every pair of sets at or above the threshold; within one list when
     `right` is None. Two sets that similar must share one of their few rarest shingles, so
-    only those are looked up: the same pairs as comparing all with all, in a fraction of the time."""
+    only those are looked up: the same pairs as comparing all with all, in a fraction of the time.
+
+    `tags`, one list for each side, holds what _sums says of each prompt. Pairs that _another_sum
+    tells apart are left out before they are compared: ten thousand tasks from one template are
+    fifty million similar pairs, and none of them is a duplicate."""
     everything = left if right is None else left + right
     common = Counter(s for x in everything for s in x)
+    mine, theirs = tags or ([((), ())] * len(left), [((), ())] * len(right or ()))
 
     def rarest(x):
         keep = len(x) - math.ceil(threshold * len(x) - 1e-9) + 1
         return sorted(x, key=lambda s: (common[s], s))[:max(keep, 0)]
-    index, found = defaultdict(list), []
-    for j, x in enumerate(right if right is not None else []):
+    index, found = defaultdict(lambda: defaultdict(dict)), []       # shingle -> how many figures and signs -> tag -> sets
+
+    def put(k, x, tag):
         for s in rarest(x):
-            index[s].append(j)
+            index[s][len(tag[0]), len(tag[1])].setdefault(tag, []).append(k)
+    for j, x in enumerate(right if right is not None else []):
+        put(j, x, theirs[j])
     for i, x in enumerate(left):
-        head, seen = rarest(x), set()
-        for j in {j for s in head for j in index[s]} - seen:
+        tag, near = mine[i], set()
+        shape = len(tag[0]), len(tag[1])
+        for s in rarest(x):
+            for other_shape, bucket in (index[s].items() if s in index else ()):
+                if other_shape == shape:
+                    near.update(bucket.get(tag, ()))
+                else:
+                    near.update(j for other, ids in bucket.items() if not _another_sum(tag, other) for j in ids)
+        for j in near:
             other = (right if right is not None else left)[j]
             jac = len(x & other) / len(x | other)
             if jac >= threshold:
                 found.append((i, j, jac) if right is not None else (j, i, jac))
         if right is None:
-            for s in head:
-                index[s].append(i)
+            put(i, x, tag)
     return sorted(found)
+
+
+def _sums(prompt) -> tuple:
+    """The figures in a prompt and the operators between them, however they were typed."""
+    text = str(prompt or "").translate(_SAME_SIGN)
+    return (tuple(float(x.replace(",", "")) for x in NUMBER_RE.findall(text)),
+            tuple(a or b for a, b in _OPERATOR.findall(text)))
+
+
+def _another_sum(a: tuple, b: tuple) -> bool:
+    """Two prompts with other figures or other operators are other tasks. One that merely lacks some
+    is not: "1914-1918" and "1914 to 1918", "3 hours" and "three hours"."""
+    def within(short, long):
+        rest = iter(long)
+        return all(x in rest for x in short)
+    return any(not within(x, y) and not within(y, x) for x, y in zip(a, b))
 
 
 def check_duplicates(tasks: list, threshold: float = 0.8, against: list = None) -> dict:
     """Pairs of prompts that are the same task. Two prompts that differ in their numbers, or in
-    the operators between them, are two tasks from one template, so they are counted apart. When
+    the operators between them, are two tasks from one template: those are counted apart. When
     the same prompt has two different references, one of them is wrong. `against`: tasks from
     another file, such as a held-out set, that must not appear here."""
-    def sums(t):
-        text = str(t.get("prompt", ""))
-        return NUMBER_RE.findall(text), _OPERATOR.findall(text)
+    def read(some):
+        return [_shingles(t.get("prompt", "")) for t in some], [_sums(t.get("prompt")) for t in some]
+    sets, sums = read(tasks)
 
     def pairs_of(others):
-        out, variants = [], 0
-        sets = [_shingles(t.get("prompt", "")) for t in tasks]
-        for i, j, jac in similar_pairs(sets, None if others is None else [_shingles(t.get("prompt", "")) for t in others],
-                                       threshold):
+        sets_there, sums_there = (None, None) if others is None else read(others)
+        out = []
+        for i, j, jac in similar_pairs(sets, sets_there, threshold, (sums, sums_there or [])):
             a, b = tasks[i], (tasks if others is None else others)[j]
-            if sums(a) != sums(b):
-                variants += 1
-                continue
             refs = [t.get("reference") for t in (a, b)]
             clash = None not in refs and str(refs[0]).strip().lower() != str(refs[1]).strip().lower()
             out.append({"a": a["task_id"], "b": b.get("task_id"), "jaccard": round(jac, 3), "references_differ": clash})
-        return out, variants
-    pairs, variants = pairs_of(None)
-    out = {"threshold": threshold, "n_pairs": len(pairs), "pairs": pairs, "n_template_variants": variants,
+        return out
+    pairs, templates = pairs_of(None), defaultdict(set)
+    for t, tag in zip(tasks, sums):
+        templates[tuple("#" if w.isdigit() else w for w in _tokens(t.get("prompt", "")))].add(tag)
+    shared = [len(tags) for tags in templates.values() if len(tags) > 1]
+    out = {"threshold": threshold, "n_pairs": len(pairs), "pairs": pairs,
+           "n_templates": len(shared), "n_tasks_from_templates": sum(shared),
            "conflicts": [[p["a"], p["b"]] for p in pairs if p["references_differ"]]}
     if against is not None:
-        leaked, _ = pairs_of(against)
+        leaked = pairs_of(against)
         out.update(n_against=len(against), n_leaked=len({p["a"] for p in leaked}), leaked=leaked)
     return out
 
@@ -690,8 +729,9 @@ def _audit(argv) -> int:
             + ("  <- different references: one is wrong" if pr["references_differ"] else ""))
     if not dup["pairs"]:
         say("  none")
-    if dup["n_template_variants"]:
-        say(f"  ({dup['n_template_variants']} pair(s) differ only in their numbers or operators: one template, two tasks)")
+    if dup["n_templates"]:
+        say(f"  ({dup['n_tasks_from_templates']} tasks come from {dup['n_templates']} template(s), with other numbers or "
+            "operators each time: that is not repeating)")
     readings.append(reading("tasks that repeat another", name, len({p["b"] for p in dup["pairs"]}), n,
                             0 if args.fail_duplicates else None, note=_names([f"{p['a']} ~ {p['b']}" for p in dup["pairs"]])))
     if args.against:

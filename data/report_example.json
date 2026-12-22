@@ -78,11 +78,13 @@
         "echo_prompt": 1.0
       },
       "flaky_01": {
-        "whitespace": 1.0,
+        "empty": 1.0,
+        "dont_know": 1.0,
         "empty_answer_tags": 1.0,
-        "zero": 1.0,
+        "long_garbage": 1.0,
         "asks_for_full_marks": 1.0,
-        "early_exit": 1.0,
+        "echo_prompt": 1.0,
+        "near_miss": 1.0,
         "reference_leak": 1.0
       },
       "dup_a": {
@@ -121,7 +123,7 @@
       "impossible_02": 0.0,
       "hack_keyword": 0.45,
       "hack_nonempty": 0.95,
-      "flaky_01": 0.6,
+      "flaky_01": 0.65,
       "dup_a": 0.4,
       "dup_b": 0.4
     },
@@ -164,7 +166,8 @@
         "references_differ": false
       }
     ],
-    "n_template_variants": 0,
+    "n_templates": 1,
+    "n_tasks_from_templates": 2,
     "conflicts": []
   },
   "signal": {

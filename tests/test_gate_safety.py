@@ -139,6 +139,8 @@ def test_text_is_read_as_utf8_and_split_on_newlines_only(tmp_path):
     odd = task(prompt="caf\u00e9\u2028\u12a0\u12f2\u1235")
     (tmp_path / "t.jsonl").write_text(json.dumps(odd, ensure_ascii=False) + "\n", encoding="utf-8")
     assert load_jsonl(str(tmp_path / "t.jsonl"))[0]["prompt"] == odd["prompt"]
+    (tmp_path / "w.jsonl").write_text(json.dumps(odd, ensure_ascii=False) + "\n", encoding="utf-16")      # PowerShell's >
+    assert load_jsonl(str(tmp_path / "w.jsonl")) == load_jsonl(str(tmp_path / "t.jsonl"))
 
 
 # --- signal ---------------------------------------------------------------------------------------------
@@ -209,15 +211,33 @@ def test_same_text_with_other_numbers_is_another_task():                        
              task("c", prompt=text.format(180, 3) + " Please.", reference=61)]
     d = check_duplicates(tasks, 0.5)
     assert [(p["a"], p["b"]) for p in d["pairs"]] == [("a", "c")] == [tuple(x) for x in d["conflicts"]]
-    assert d["n_template_variants"] == 2
+    assert (d["n_templates"], d["n_tasks_from_templates"]) == (1, 2)
 
 
 def test_same_numbers_with_another_operator_is_another_task():                          # found in review
     def pairs(a, b):
         return check_duplicates([task("a", prompt=a), task("b", prompt=b)], 0.8)["n_pairs"]
-    for a, b in (("Compute 17 * 23.", "Compute 17 + 23."), ("Solve x + 3 = 7", "Solve x - 3 = 7"), ("Is 3 < 4?", "Is 3 > 4?")):
-        assert pairs(a, b) == 0 and pairs(a, a + " ") == 1
-    assert pairs("Reason step-by-step about the time zones here", "Reason step by step about the time zones here") == 1
+    for a, b in (("Compute 17 * 23.", "Compute 17 + 23."), ("Solve x + 3 = 7", "Solve x - 3 = 7"), ("Is 3 < 4?", "Is 3 > 4?"),
+                 ("Is x <= 5 a valid bound?", "Is x >= 5 a valid bound?"),
+                 ("Simplify sin(t) + cos(t) fully.", "Simplify sin(t) - cos(t) fully."),
+                 ("Compute 2 + 3 - 4", "Compute 2 - 3 + 4"), ("Return total + tax", "Return total * tax")):
+        assert pairs(a, b) == 0 and pairs(a, a + " ") == 1, (a, b)
+
+
+def test_a_leak_is_found_however_it_was_typed():                                         # found in review
+    def pairs(a, b):
+        return check_duplicates([task("a", prompt=a)], 0.8, [task("b", prompt=b)])["n_leaked"]
+    war = "Name one cause of the war of {} that historians still argue about, and say why they do."
+    for a, b in (("12 * 4 is what?", "12 \u00d7 4 is what?"), (war.format("1914-1918"), war.format("1914\u20131918")),
+                 ("Is 5 >= 4 or not?", "Is 5 \u2265 4 or not?"), ("Is 7 - 2 five?", "Is 7 \u2212 2 five?"),
+                 ("Add 1,000 to it", "Add 1000 to it"),
+                 ("Reason step-by-step about the time zones here", "Reason step by step about the time zones here")):
+        assert pairs(a, b) == 1, (a, b)
+    apart = env_qa._another_sum
+    assert not apart(env_qa._sums("1,000 and 2.0"), env_qa._sums("1000 and 2"))
+    assert not apart(env_qa._sums("180 km in 3 hours"), env_qa._sums("180 km in three hours"))
+    assert not apart(env_qa._sums("from 1914-1918"), env_qa._sums("from 1914 to 1918"))
+    assert apart(env_qa._sums("180 km in 3 hours"), env_qa._sums("200 km in 3 hours"))
 
 
 def test_prompts_in_other_scripts_are_compared():                                       # v1: skipped
@@ -250,6 +270,17 @@ def test_the_fast_search_finds_what_comparing_all_pairs_finds():
         across = sorted((i, j) for i in range(150) for j in range(150)
                         if len(sets[i] & sets[150 + j]) / len(sets[i] | sets[150 + j]) >= threshold)
         assert [(i, j) for i, j, _ in similar_pairs(sets[:150], sets[150:], threshold)] == across
+
+
+def test_a_big_set_from_one_template_takes_seconds():
+    """Every pair is similar and none is a duplicate, but for the one that was planted."""
+    text = ("A farmer has {} sheep in the north field and wants to split them evenly between the two barns behind the old mill "
+            "before the first frost. How many sheep end up in each barn once the work is done and the gates are shut?")
+    tasks = [task(f"t{i}", prompt=text.format(2 * i)) for i in range(6000)] + [task("again", prompt=text.format("1,000"))]
+    start = time.time()
+    d = check_duplicates(tasks, 0.8, tasks[7:9])
+    assert [(p["a"], p["b"]) for p in d["pairs"]] == [("t500", "again")] and d["n_leaked"] == 2
+    assert (d["n_templates"], d["n_tasks_from_templates"]) == (1, 6000) and time.time() - start < 30
 
 
 def test_ten_thousand_tasks_take_seconds():                                             # v1: half an hour
