@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# the same bytes on every system, so that a report's fingerprint of the data is the same too
+data/* -text
